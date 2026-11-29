@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import DaybreakCore
 import SwiftUI
 
@@ -16,6 +17,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var allSessionCount = 0
     @Published var selected: Set<String> = []
     @Published var status: String?
+    /// Tabs need Accessibility permission (Daybreak presses ⌘T in Terminal) and it hasn't been given yet.
+    @Published private(set) var needsAccessibility = false
     @Published var scope: Scope = .yesterday {
         didSet { if scope != oldValue { refresh() } }
     }
@@ -97,6 +100,15 @@ final class AppModel: ObservableObject {
         resumer.terminalTabs = defaults.object(forKey: Prefs.terminalTabs) as? Bool ?? true
         // New sessions join the window of one that's already open, as extra tabs.
         let joining = sessions.lazy.compactMap { self.running[$0.id] }.first
+        let usesTabs = terminal == .terminal && resumer.terminalTabs && (chosen.count > 1 || joining != nil)
+        if usesTabs && !AXIsProcessTrusted() {
+            // Shows macOS's own "allow in Accessibility" prompt; nothing opens until it's allowed.
+            _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary)
+            needsAccessibility = true
+            status = "To open tabs, allow Daybreak in Privacy & Security → Accessibility, then try again."
+            return
+        }
+        needsAccessibility = false
         do {
             let (items, skipped) = try resumer.resume(chosen, joining: joining)
             selected.subtract(items.map(\.session.id))

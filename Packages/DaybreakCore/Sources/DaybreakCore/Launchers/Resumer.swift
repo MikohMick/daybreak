@@ -151,7 +151,7 @@ enum AppleScript {
         switch code {
         case -1743 where message.contains("System Events"): throw LaunchError.accessibilityDenied
         case -1743: throw LaunchError.automationDenied(app) // not authorised to send Apple events
-        case -1719, -25211, -1002: throw LaunchError.accessibilityDenied // keystrokes not allowed
+        case -1719, -25211, -1002, 1002: throw LaunchError.accessibilityDenied // keystrokes not allowed
         case -1728, -10814: throw LaunchError.appNotFound(app) // can't find the application
         default: throw LaunchError.failed(app, "\(message) (\(code))")
         }
