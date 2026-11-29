@@ -3,7 +3,10 @@
 macOS menu-bar app (Swift 5.10+/Swift 6, SwiftUI, macOS 14+) that finds the user's AI coding-agent sessions
 (Claude Code now; Codex and Gemini CLI later) from their last workday and reopens each one in the terminal.
 
-Read `docs/FORMATS.md` before touching any reader: it describes the real session files on this Mac.
+Read `docs/FORMATS.md` before touching any reader (the real session files on this Mac) and `docs/DECISIONS.md`
+(where this project differs from the original guide, e.g. 5 am day boundaries instead of an idle gap).
+
+Debug with the CLI: `cd Packages/DaybreakCore && swift run -c release daybreak-cli list` (add `--today` or `--all`).
 
 ## Ground rules
 - All logic lives in `Packages/DaybreakCore`. The App target is a thin SwiftUI shell.
