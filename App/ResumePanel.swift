@@ -33,12 +33,22 @@ struct ResumePanel: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Picker("Day", selection: $model.scope) {
-                ForEach(AppModel.Scope.allCases) { Text($0.title).tag($0) }
+            Menu {
+                Picker("Show", selection: $model.scope) {
+                    ForEach(AppModel.Scope.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.inline)
+                Section("Daybreak Pro · Coming Soon") {
+                    ForEach(ProFeature.ranges, id: \.self) { range in
+                        Button(range) {}.disabled(true)
+                    }
+                }
+            } label: {
+                Text(model.scope.title)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            .menuStyle(.button)
             .fixedSize()
+            .help("Choose which day to show")
         }
     }
 

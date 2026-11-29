@@ -90,13 +90,36 @@ struct SettingsView: View {
             }
 
             Section {
+                ForEach(ProFeature.all, id: \.title) { feature in
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(feature.title)
+                            Text(feature.detail).font(.caption).foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: feature.symbol)
+                    }
+                }
+                if let url = ProFeature.waitlistURL {
+                    Link("Join the Pro Waitlist", destination: url)
+                }
+            } header: {
+                Text("Daybreak Pro · Coming Soon")
+            }
+
+            Section {
                 Label("Daybreak only reads ~/.claude on this Mac. Nothing is uploaded.", systemImage: "lock")
                     .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
-        .frame(width: 480)
-        .fixedSize(horizontal: false, vertical: true)
-        .onAppear { NSApp.activate() }
+        // A normal window height; the form scrolls inside it, like System Settings.
+        .frame(width: 480, height: 640)
+        // For screenshots: `--settings-bottom` opens scrolled to the Pro section.
+        .defaultScrollAnchor(CommandLine.arguments.contains("--settings-bottom") ? .bottom : .top)
+        .onAppear {
+            NSApp.activate()
+            model.refresh() // fills the session count even if the panel hasn't been opened yet
+        }
     }
 }
