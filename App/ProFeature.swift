@@ -15,6 +15,6 @@ struct ProFeature {
         ProFeature(title: "Pinned projects", detail: "Always show the projects you care about", symbol: "pin"),
     ]
 
-    /// The waitlist form; set once it exists.
-    static let waitlistURL: URL? = nil
+    /// The Pro waitlist form (Tally).
+    static let waitlistURL: URL? = URL(string: "https://tally.so/r/Kp1gpz")
 }
