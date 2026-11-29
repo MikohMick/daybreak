@@ -1,0 +1,22 @@
+# Daybreak
+
+macOS menu-bar app (Swift 5.10+/Swift 6, SwiftUI, macOS 14+) that finds the user's AI coding-agent sessions
+(Claude Code now; Codex and Gemini CLI later) from their last workday and reopens each one in the terminal.
+
+Read `docs/FORMATS.md` before touching any reader: it describes the real session files on this Mac.
+
+## Ground rules
+- All logic lives in `Packages/DaybreakCore`. The App target is a thin SwiftUI shell.
+- Run `cd Packages/DaybreakCore && swift test` after every change to core logic. Never leave tests red.
+- Build the app with: `xcodegen generate && xcodebuild -scheme Daybreak -configuration Debug -derivedDataPath build build`
+- Session files under `~/.claude` and `~/.codex` are READ-ONLY. Never write, move or delete them.
+- Session formats are undocumented and change between versions: parse defensively, skip malformed lines, never
+  crash on unknown fields or record types.
+- Session files can be hundreds of MB. Never read a whole file: read the head (first ~64 KB) for the starting
+  folder and the tail (last ~256 KB) for last activity, title, last prompt and model.
+- Always shell-quote paths and arguments (paths contain spaces and apostrophes, and may be in iCloud Drive).
+- `DRY_RUN=1`: launchers print the commands instead of opening terminals.
+- `DAYBREAK_CLAUDE_DIR` / `DAYBREAK_CODEX_DIR` override the data roots (for tests and fixtures).
+- No network calls. No analytics. No third-party dependencies except sindresorhus/KeyboardShortcuts.
+- Small commits with clear messages after each working step.
+- Test fixtures are synthetic. Never copy real session content into the repo.
