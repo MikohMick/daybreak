@@ -40,6 +40,15 @@ final class CommandBuilderTests: XCTestCase {
         XCTAssertFalse(CommandBuilder(reuseModel: true).command(for: session("/a", model: nil)).contains("--model"))
     }
 
+    func testShortTabTitles() {
+        let s = session("/Users/demo/Desktop/My Projects/Coffee Shop")
+        let builder = CommandBuilder(shortTabTitles: true)
+        XCTAssertEqual(builder.tabTitle(for: s), "Coffee Shop")
+        XCTAssertEqual(builder.agentCommand(for: s),
+                       "CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1 claude --resume '11111111-1111-4111-8111-111111111111'")
+        XCTAssertEqual(CommandBuilder().tabTitle(for: s), "A title")
+    }
+
     func testCodexCommand() {
         XCTAssertEqual(CommandBuilder().agentCommand(for: session("/a", id: "abc", agent: .codex)), "codex resume 'abc'")
     }

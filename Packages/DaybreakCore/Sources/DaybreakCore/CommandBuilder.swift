@@ -5,9 +5,18 @@ import Foundation
 public struct CommandBuilder: Sendable {
     /// Pass the session's last model with `--model`. Off by default: a resumed session keeps its own model.
     public var reuseModel: Bool
+    /// Name each tab after its project folder: tells Claude Code not to replace the tab title with its
+    /// own (CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1), so the short title Daybreak sets stays.
+    public var shortTabTitles: Bool
 
-    public init(reuseModel: Bool = false) {
+    public init(reuseModel: Bool = false, shortTabTitles: Bool = false) {
         self.reuseModel = reuseModel
+        self.shortTabTitles = shortTabTitles
+    }
+
+    /// The title for the session's tab.
+    public func tabTitle(for session: AgentSession) -> String {
+        shortTabTitles ? session.cwd.lastPathComponent : session.displayName
     }
 
     /// The agent command alone, to run inside the session's folder.
@@ -15,6 +24,7 @@ public struct CommandBuilder: Sendable {
         switch session.agent {
         case .claude:
             var parts = ["claude", "--resume", Self.quote(session.id)]
+            if shortTabTitles { parts.insert("CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1", at: 0) }
             if reuseModel, let model = session.model { parts += ["--model", Self.quote(model)] }
             return parts.joined(separator: " ")
         case .codex:

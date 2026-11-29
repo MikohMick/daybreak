@@ -85,7 +85,7 @@ public struct Resumer: Sendable {
                 continue
             }
             items.append(ResumeItem(session: session, command: builder.command(for: session),
-                                    agentCommand: builder.agentCommand(for: session), title: session.displayName))
+                                    agentCommand: builder.agentCommand(for: session), title: builder.tabTitle(for: session)))
         }
         return (items, skipped)
     }

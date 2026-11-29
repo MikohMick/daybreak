@@ -63,7 +63,8 @@ case "resume":
         print("Unknown terminal. Use terminal, iterm or warp.")
         exit(2)
     }
-    var resumer = Resumer(terminal: terminal, builder: CommandBuilder(reuseModel: args.contains("--model")))
+    var resumer = Resumer(terminal: terminal, builder: CommandBuilder(reuseModel: args.contains("--model"),
+                                                                      shortTabTitles: !args.contains("--long-titles")))
     if args.contains("--dry-run") { resumer.dryRun = true }
     if args.contains("--windows") { resumer.terminalTabs = false }
     let joining = value(after: "--join") // debugging: add tabs to the window whose tab runs on this tty

@@ -9,6 +9,7 @@ struct SettingsView: View {
     @AppStorage(Prefs.reuseModel) private var reuseModel = false
     @AppStorage(Prefs.selectAll) private var selectAll = true
     @AppStorage(Prefs.dayStartHour) private var dayStartHour = 5
+    @AppStorage(Prefs.shortTabTitles) private var shortTabTitles = true
 
     var body: some View {
         Form {
@@ -26,6 +27,7 @@ struct SettingsView: View {
                     ForEach(TerminalApp.allCases, id: \.rawValue) { Text($0.displayName).tag($0.rawValue) }
                 }
                 Toggle("Use tabs in Terminal", isOn: $terminalTabs)
+                Toggle("Name tabs after the project", isOn: $shortTabTitles)
                 Toggle("Tick all sessions by default", isOn: $selectAll)
                 Toggle("Reuse each session’s model", isOn: $reuseModel)
             } header: {

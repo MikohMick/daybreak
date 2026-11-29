@@ -96,7 +96,9 @@ final class AppModel: ObservableObject {
     func resume() {
         let chosen = chosen
         guard !chosen.isEmpty else { return }
-        var resumer = Resumer(terminal: terminal, builder: CommandBuilder(reuseModel: defaults.bool(forKey: Prefs.reuseModel)))
+        let builder = CommandBuilder(reuseModel: defaults.bool(forKey: Prefs.reuseModel),
+                                     shortTabTitles: defaults.object(forKey: Prefs.shortTabTitles) as? Bool ?? true)
+        var resumer = Resumer(terminal: terminal, builder: builder)
         resumer.terminalTabs = defaults.object(forKey: Prefs.terminalTabs) as? Bool ?? true
         // New sessions join the window of one that's already open, as extra tabs.
         let joining = sessions.lazy.compactMap { self.running[$0.id] }.first
