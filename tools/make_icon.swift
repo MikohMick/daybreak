@@ -1,4 +1,4 @@
-// Renders Daybreak's app icon: the SF Symbol "rays" (a ring of light) in white on a sunrise gradient, in
+// Renders Daybreak's app icon: the SF Symbol "rays" (a ring of light) in white on charcoal, in
 // the standard macOS icon shape (rounded square inside the 1024 px canvas with Apple's margins).
 // Run: swift tools/make_icon.swift App/Resources/AppIcon.iconset && iconutil -c icns ...
 import AppKit
@@ -23,12 +23,11 @@ func render(size: CGFloat) -> NSBitmapImageRep {
     shape.fill()
     NSGraphicsContext.restoreGraphicsState()
 
-    // Sunrise: deep indigo at the top fading through rose to warm amber at the bottom.
+    // Charcoal, slightly lighter at the top, like Apple's dark app icons.
     let gradient = NSGradient(colors: [
-        NSColor(srgbRed: 0.98, green: 0.66, blue: 0.27, alpha: 1),
-        NSColor(srgbRed: 0.93, green: 0.40, blue: 0.42, alpha: 1),
-        NSColor(srgbRed: 0.36, green: 0.27, blue: 0.62, alpha: 1),
-    ], atLocations: [0, 0.5, 1], colorSpace: .sRGB)!
+        NSColor(srgbRed: 0.11, green: 0.11, blue: 0.12, alpha: 1),
+        NSColor(srgbRed: 0.20, green: 0.20, blue: 0.21, alpha: 1),
+    ], atLocations: [0, 1], colorSpace: .sRGB)!
     gradient.draw(in: shape, angle: 90)
 
     let config = NSImage.SymbolConfiguration(pointSize: 470 * s, weight: .semibold)

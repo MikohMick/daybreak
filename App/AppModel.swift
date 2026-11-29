@@ -155,15 +155,12 @@ final class AppModel: ObservableObject {
             let waiting = sessions.filter { !isOpen($0) }
             guard !waiting.isEmpty else { return }
             defaults.set(today, forKey: Prefs.lastReminderDay)
-            let names = waiting.map { $0.cwd.lastPathComponent }
-            let list = names.count <= 3
-                ? ListFormatter.localizedString(byJoining: names)
-                : ListFormatter.localizedString(byJoining: Array(names.prefix(2)) + ["\(names.count - 2) more"])
             let content = UNMutableNotificationContent()
             content.title = "Good Morning"
+            // One short line, so the banner doesn't wrap.
             content.body = waiting.count == 1
-                ? "\(list) is waiting from \(dayTitle.lowercased()). Pick up where you left off?"
-                : "\(waiting.count) sessions are waiting from \(dayTitle.lowercased()): \(list)."
+                ? "\(waiting[0].cwd.lastPathComponent) is waiting."
+                : "\(waiting.count) sessions are waiting."
             content.categoryIdentifier = AppDelegate.morningCategory
             content.sound = .default
             try? await UNUserNotificationCenter.current()
