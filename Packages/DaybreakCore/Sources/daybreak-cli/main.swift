@@ -2,7 +2,9 @@ import DaybreakCore
 import Foundation
 
 // daybreak-cli: the ground truth for debugging. Reads sessions (read-only) and prints them.
-//   daybreak-cli list [--day-starts HOUR] [--today] [--all]
+//   daybreak-cli list   [--day-starts HOUR] [--today] [--all]
+//   daybreak-cli resume [--day-starts HOUR] [--today] [--terminal terminal|iterm|warp] [--model] [--dry-run]
+// DRY_RUN=1 or --dry-run prints what would be opened instead of opening it.
 // By default it lists the last finished day's sessions. Days run from 5 am to 5 am.
 
 let args = Array(CommandLine.arguments.dropFirst())
@@ -48,7 +50,32 @@ case "list":
     let count = day.sessions.count
     print("Day to resume: \(time.string(from: day.start)) → \(time.string(from: day.end))  (\(count) session\(count == 1 ? "" : "s"))\n")
     day.sessions.forEach(show)
+case "resume":
+    let detector = WorkdayDetector(dayStartHour: value(after: "--day-starts").flatMap(Int.init) ?? 5)
+    let sessions = ClaudeReader().readSessions()
+    let found = args.contains("--today") ? detector.lastWorkday(in: sessions) : detector.workdayToResume(in: sessions)
+    guard let day = found else {
+        print("Nothing to resume.")
+        break
+    }
+    guard let terminal = TerminalApp(rawValue: value(after: "--terminal") ?? "terminal") else {
+        print("Unknown terminal. Use terminal, iterm or warp.")
+        exit(2)
+    }
+    var resumer = Resumer(terminal: terminal, builder: CommandBuilder(reuseModel: args.contains("--model")))
+    if args.contains("--dry-run") { resumer.dryRun = true }
+    do {
+        let (items, skipped) = try resumer.resume(day.sessions)
+        let verb = resumer.dryRun ? "Would open" : "Opened"
+        print("\(verb) \(items.count) session\(items.count == 1 ? "" : "s") in \(terminal.displayName) from \(time.string(from: day.start)) → \(time.string(from: day.end)):")
+        for item in items { print("  • \(item.title)\n      \(item.command)") }
+        for s in skipped { print("  ✗ \(s.session.displayName): \(s.reason)") }
+        if resumer.dryRun { print("\n" + resumer.script(for: items)) }
+    } catch {
+        print("✗ \(error)")
+        exit(1)
+    }
 default:
-    print("Usage: daybreak-cli list [--day-starts HOUR] [--today] [--all]")
+    print("Usage: daybreak-cli list|resume [--day-starts HOUR] [--today] [--all] [--terminal terminal|iterm|warp] [--model] [--dry-run]")
     exit(2)
 }

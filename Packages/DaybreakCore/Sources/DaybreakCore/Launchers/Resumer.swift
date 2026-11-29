@@ -1,0 +1,127 @@
+import Foundation
+
+public enum TerminalApp: String, CaseIterable, Sendable {
+    case terminal, iterm, warp
+
+    public var displayName: String {
+        switch self {
+        case .terminal: "Terminal"
+        case .iterm: "iTerm2"
+        case .warp: "Warp"
+        }
+    }
+}
+
+/// One session ready to reopen.
+public struct ResumeItem: Sendable, Equatable {
+    public let session: AgentSession
+    /// Full command for a fresh shell: `cd '<folder>' && claude --resume '<id>'`.
+    public let command: String
+    /// The agent command alone, for terminals that set the folder themselves (Warp).
+    public let agentCommand: String
+    public let title: String
+}
+
+public struct Skipped: Sendable, Equatable {
+    public let session: AgentSession
+    public let reason: String
+}
+
+public enum LaunchError: Error, Equatable, CustomStringConvertible {
+    case automationDenied(TerminalApp)
+    case appNotFound(TerminalApp)
+    case failed(TerminalApp, String)
+
+    public var description: String {
+        switch self {
+        case .automationDenied(let app):
+            "Daybreak isn't allowed to control \(app.displayName). Turn it on in System Settings → Privacy & Security → Automation."
+        case .appNotFound(let app):
+            "\(app.displayName) isn't installed."
+        case .failed(let app, let message):
+            "\(app.displayName) couldn't open the sessions: \(message)"
+        }
+    }
+}
+
+/// Turns sessions into terminal windows or tabs. With `dryRun` (or `DRY_RUN=1`) it only returns the plan.
+public struct Resumer: Sendable {
+    public var terminal: TerminalApp
+    public var builder: CommandBuilder
+    public var dryRun: Bool
+    /// Injected so tests can pretend fixture folders exist.
+    public var folderExists: @Sendable (URL) -> Bool
+
+    public init(terminal: TerminalApp = .terminal, builder: CommandBuilder = CommandBuilder(),
+                dryRun: Bool = ProcessInfo.processInfo.environment["DRY_RUN"] == "1",
+                folderExists: @escaping @Sendable (URL) -> Bool = Resumer.directoryExists) {
+        self.terminal = terminal
+        self.builder = builder
+        self.dryRun = dryRun
+        self.folderExists = folderExists
+    }
+
+    public static let directoryExists: @Sendable (URL) -> Bool = { url in
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) && isDirectory.boolValue
+    }
+
+    /// What would be opened, and what can't be (e.g. the folder was deleted, or is an iCloud folder that
+    /// isn't on this Mac any more).
+    public func plan(_ sessions: [AgentSession]) -> (items: [ResumeItem], skipped: [Skipped]) {
+        var items: [ResumeItem] = []
+        var skipped: [Skipped] = []
+        for session in sessions {
+            guard folderExists(session.cwd) else {
+                skipped.append(Skipped(session: session, reason: "folder not found: \(session.cwd.path)"))
+                continue
+            }
+            items.append(ResumeItem(session: session, command: builder.command(for: session),
+                                    agentCommand: builder.agentCommand(for: session), title: session.displayName))
+        }
+        return (items, skipped)
+    }
+
+    /// The script or file contents the chosen terminal would get, for dry runs and tests.
+    public func script(for items: [ResumeItem]) -> String {
+        switch terminal {
+        case .terminal: TerminalLauncher.appleScript(for: items)
+        case .iterm: ITermLauncher.appleScript(for: items)
+        case .warp: WarpLauncher.yaml(for: items)
+        }
+    }
+
+    /// Opens the sessions (unless dry run). Returns the plan either way.
+    @discardableResult
+    public func resume(_ sessions: [AgentSession]) throws -> (items: [ResumeItem], skipped: [Skipped]) {
+        let result = plan(sessions)
+        guard !dryRun, !result.items.isEmpty else { return result }
+        switch terminal {
+        case .terminal: try AppleScript.run(TerminalLauncher.appleScript(for: result.items), app: .terminal)
+        case .iterm: try AppleScript.run(ITermLauncher.appleScript(for: result.items), app: .iterm)
+        case .warp: try WarpLauncher.launch(result.items)
+        }
+        return result
+    }
+}
+
+enum AppleScript {
+    /// A double-quoted AppleScript string literal.
+    static func literal(_ value: String) -> String {
+        "\"" + value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    }
+
+    static func run(_ source: String, app: TerminalApp) throws {
+        guard let script = NSAppleScript(source: source) else { throw LaunchError.failed(app, "invalid script") }
+        var error: NSDictionary?
+        script.executeAndReturnError(&error)
+        guard let error else { return }
+        let code = error[NSAppleScript.errorNumber] as? Int ?? 0
+        let message = error[NSAppleScript.errorMessage] as? String ?? "unknown error"
+        switch code {
+        case -1743: throw LaunchError.automationDenied(app) // not authorised to send Apple events
+        case -1728, -10814: throw LaunchError.appNotFound(app) // can't find the application
+        default: throw LaunchError.failed(app, "\(message) (\(code))")
+        }
+    }
+}
