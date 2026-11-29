@@ -4,7 +4,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 xcodegen generate >/dev/null
-xcodebuild -scheme Daybreak -configuration "${CONFIGURATION:-Debug}" -derivedDataPath build \
+# Release builds are universal (Apple Silicon and Intel).
+DESTINATION=()
+[ "${CONFIGURATION:-Debug}" = "Release" ] && DESTINATION=(-destination "generic/platform=macOS")
+xcodebuild -scheme Daybreak -configuration "${CONFIGURATION:-Debug}" -derivedDataPath build "${DESTINATION[@]}" \
   CODE_SIGNING_ALLOWED=NO build | grep -E "error:|warning: |BUILD (SUCCEEDED|FAILED)" | sort -u || true
 APP="build/Build/Products/${CONFIGURATION:-Debug}/Daybreak.app"
 [ -d "$APP" ] || { echo "Build failed"; exit 1; }
