@@ -10,6 +10,9 @@ struct SettingsView: View {
     @AppStorage(Prefs.selectAll) private var selectAll = true
     @AppStorage(Prefs.dayStartHour) private var dayStartHour = 5
     @AppStorage(Prefs.shortTabTitles) private var shortTabTitles = true
+    @AppStorage(Prefs.morningReminder) private var morningReminder = true
+    @State private var openAtLogin = LoginItem.isEnabled
+    @State private var loginError: String?
 
     var body: some View {
         Form {
@@ -42,6 +45,33 @@ struct SettingsView: View {
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Morning reminder", isOn: $morningReminder)
+                LabeledContent("Open the panel") {
+                    Text("⌥⌘R")
+                        .monospaced()
+                        .foregroundStyle(.secondary)
+                }
+                Toggle("Open at login", isOn: $openAtLogin)
+                    .onChange(of: openAtLogin) { _, on in
+                        do {
+                            try LoginItem.set(on)
+                            loginError = LoginItem.needsApproval
+                                ? "Allow Daybreak in System Settings → General → Login Items."
+                                : nil
+                        } catch {
+                            loginError = error.localizedDescription
+                            openAtLogin = LoginItem.isEnabled
+                        }
+                    }
+            } header: {
+                Text("Mornings")
+            } footer: {
+                Text(loginError ?? "Once a day, when you come back to your Mac, Daybreak offers to reopen yesterday’s sessions.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section {

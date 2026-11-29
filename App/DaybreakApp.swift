@@ -3,7 +3,8 @@ import SwiftUI
 
 @main
 struct DaybreakApp: App {
-    @StateObject private var model = AppModel()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    private var model: AppModel { appDelegate.model }
 
     /// SF Symbol `rays` (a ring of light). Its rays sit inside more empty space than most symbols, so it's
     /// drawn a little larger and heavier to match the height and weight of the system's menu-bar icons.
@@ -38,6 +39,8 @@ enum Prefs {
     static let reuseModel = "reuseModel"
     static let selectAll = "selectAllByDefault"
     static let shortTabTitles = "shortTabTitles"
+    static let morningReminder = "morningReminder"
+    static let lastReminderDay = "lastReminderDay"
 }
 
 extension View {

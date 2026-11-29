@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import DaybreakCore
 import SwiftUI
+import UserNotifications
 
 @MainActor
 final class AppModel: ObservableObject {
@@ -20,7 +21,7 @@ final class AppModel: ObservableObject {
     /// Tabs need Accessibility permission (Daybreak presses ⌘T in Terminal) and it hasn't been given yet.
     @Published private(set) var needsAccessibility = false
     @Published var scope: Scope = .yesterday {
-        didSet { if scope != oldValue { refresh() } }
+        didSet { if scope != oldValue && !loading { refresh() } }
     }
 
     /// Sessions the panel has shown before, so a session the user unticked isn't ticked again on refresh.
@@ -64,16 +65,22 @@ final class AppModel: ObservableObject {
     }
 
     func refresh() {
+        Task { await load(scope: scope) }
+    }
+
+    /// Reads sessions off the main thread, then shows `scope`.
+    func load(scope: Scope) async {
         loading = true
-        let scope = scope
+        if self.scope != scope { self.scope = scope }
         let detector = detector
-        Task.detached(priority: .userInitiated) {
+        let (day, running, all) = await Task.detached(priority: .userInitiated) {
             // Sessions untouched for 10 days can't be in yesterday's or today's work.
             let all = ClaudeReader().readSessions(modifiedSince: Date().addingTimeInterval(-10 * 86_400))
             let running = RunningSessions.current(matching: all)
             let day = scope == .today ? detector.lastWorkday(in: all) : detector.workdayToResume(in: all)
-            await MainActor.run { self.apply(day: day, running: running, all: all) }
-        }
+            return (day, running, all)
+        }.value
+        apply(day: day, running: running, all: all)
     }
 
     private func apply(day: Workday?, running: [String: String], all: [AgentSession]) {
@@ -125,6 +132,42 @@ final class AppModel: ObservableObject {
         Task {
             try? await Task.sleep(for: .seconds(2.5))
             refreshRunning()
+        }
+    }
+
+    /// Ticks every session that isn't open yet and opens them (the notification's Resume All).
+    func resumeAll() {
+        Task {
+            await load(scope: .yesterday)
+            selected.formUnion(sessions.filter { !isOpen($0) }.map(\.id))
+            resume()
+        }
+    }
+
+    /// Once a day, when the Mac is back in use: a notification offering yesterday's sessions, unless they're
+    /// already open or the reminder is off. `force` ignores "once a day" (testing).
+    func offerMorningReminder(force: Bool = false) {
+        guard defaults.object(forKey: Prefs.morningReminder) as? Bool ?? true else { return }
+        let today = detector.dayStart(of: Date())
+        if !force, let last = defaults.object(forKey: Prefs.lastReminderDay) as? Date, last >= today { return }
+        Task {
+            await load(scope: .yesterday)
+            let waiting = sessions.filter { !isOpen($0) }
+            guard !waiting.isEmpty else { return }
+            defaults.set(today, forKey: Prefs.lastReminderDay)
+            let names = waiting.map { $0.cwd.lastPathComponent }
+            let list = names.count <= 3
+                ? ListFormatter.localizedString(byJoining: names)
+                : ListFormatter.localizedString(byJoining: Array(names.prefix(2)) + ["\(names.count - 2) more"])
+            let content = UNMutableNotificationContent()
+            content.title = "Good Morning"
+            content.body = waiting.count == 1
+                ? "\(list) is waiting from \(dayTitle.lowercased()). Pick up where you left off?"
+                : "\(waiting.count) sessions are waiting from \(dayTitle.lowercased()): \(list)."
+            content.categoryIdentifier = AppDelegate.morningCategory
+            content.sound = .default
+            try? await UNUserNotificationCenter.current()
+                .add(UNNotificationRequest(identifier: "morning", content: content, trigger: nil))
         }
     }
 

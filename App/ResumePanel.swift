@@ -98,6 +98,7 @@ struct ResumePanel: View {
                 Menu {
                     Button("Refresh") { model.refresh() }
                         .keyboardShortcut("r")
+                    Button("Show Morning Reminder") { model.offerMorningReminder(force: true) }
                     SettingsLink { Text("Settings…") }
                         .keyboardShortcut(",")
                     Divider()

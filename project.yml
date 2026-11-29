@@ -19,6 +19,7 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Daybreak
+        CFBundleIconFile: AppIcon
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "1"
         LSUIElement: true
