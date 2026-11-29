@@ -13,6 +13,7 @@ Debug with the CLI: `cd Packages/DaybreakCore && swift run -c release daybreak-c
 - Run `cd Packages/DaybreakCore && swift test` after every change to core logic. Never leave tests red.
 - Build the app with `scripts/build-app.sh` (xcodegen + xcodebuild, then signs with this Mac's Apple Development
   certificate so macOS keeps its Automation/Accessibility permissions between builds). Run: `open build/Build/Products/Debug/Daybreak.app`.
+  The user's everyday copy lives in /Applications: update it with `scripts/install-app.sh`.
 - UI: native macOS only (user's request). System controls, SF Symbols, system accent colour, Liquid Glass via
   `.glassProminent` on macOS 26 with standard fallbacks. No custom colours, fonts or badges.
 - Session files under `~/.claude` and `~/.codex` are READ-ONLY. Never write, move or delete them.
