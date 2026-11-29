@@ -33,6 +33,7 @@ enum TerminalLauncher {
                 "  activate",
                 "  set t to do script \(AppleScript.literal(first.command))",
                 "  set custom title of t to \(AppleScript.literal(first.title))",
+                "  set title displays custom title of t to true",
                 "end tell",
             ]
         }
@@ -86,6 +87,7 @@ enum TerminalLauncher {
             "tell application \"Terminal\"",
             "  do script \(AppleScript.literal(command)) in newTab",
             "  set custom title of newTab to \(AppleScript.literal(title))",
+            "  set title displays custom title of newTab to true",
             "end tell",
         ].joined(separator: "\n")
     }
@@ -96,6 +98,7 @@ enum TerminalLauncher {
         for (i, item) in items.enumerated() {
             lines.append("  set tab\(i) to do script \(AppleScript.literal(item.command))")
             lines.append("  set custom title of tab\(i) to \(AppleScript.literal(item.title))")
+            lines.append("  set title displays custom title of tab\(i) to true")
         }
         lines.append("end tell")
         return lines.joined(separator: "\n")

@@ -47,6 +47,9 @@ final class CommandBuilderTests: XCTestCase {
         XCTAssertEqual(builder.agentCommand(for: s),
                        "CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1 claude --resume '11111111-1111-4111-8111-111111111111'")
         XCTAssertEqual(CommandBuilder().tabTitle(for: s), "A title")
+        XCTAssertEqual(builder.command(for: s),
+                       #"cd '/Users/demo/Desktop/My Projects/Coffee Shop' && printf '\033]1;%s\007' 'Coffee Shop' && "#
+                       + "CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1 claude --resume '11111111-1111-4111-8111-111111111111'")
     }
 
     func testCodexCommand() {
