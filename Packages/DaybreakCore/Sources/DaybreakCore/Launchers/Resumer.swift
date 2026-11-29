@@ -29,6 +29,7 @@ public struct Skipped: Sendable, Equatable {
 
 public enum LaunchError: Error, Equatable, CustomStringConvertible {
     case automationDenied(TerminalApp)
+    case accessibilityDenied
     case appNotFound(TerminalApp)
     case failed(TerminalApp, String)
 
@@ -36,6 +37,8 @@ public enum LaunchError: Error, Equatable, CustomStringConvertible {
         switch self {
         case .automationDenied(let app):
             "Daybreak isn't allowed to control \(app.displayName). Turn it on in System Settings → Privacy & Security → Automation."
+        case .accessibilityDenied:
+            "Opening Terminal tabs needs Accessibility permission. Turn it on for the app running Daybreak in System Settings → Privacy & Security → Accessibility."
         case .appNotFound(let app):
             "\(app.displayName) isn't installed."
         case .failed(let app, let message):
@@ -49,6 +52,8 @@ public struct Resumer: Sendable {
     public var terminal: TerminalApp
     public var builder: CommandBuilder
     public var dryRun: Bool
+    /// Terminal.app only: open tabs in one window (needs Accessibility permission) instead of windows.
+    public var terminalTabs: Bool = true
     /// Injected so tests can pretend fixture folders exist.
     public var folderExists: @Sendable (URL) -> Bool
 
@@ -85,18 +90,30 @@ public struct Resumer: Sendable {
     /// The script or file contents the chosen terminal would get, for dry runs and tests.
     public func script(for items: [ResumeItem]) -> String {
         switch terminal {
-        case .terminal: TerminalLauncher.appleScript(for: items)
+        case .terminal: terminalTabs && items.count > 1 ? TerminalLauncher.tabsScript(for: items) : TerminalLauncher.appleScript(for: items)
         case .iterm: ITermLauncher.appleScript(for: items)
         case .warp: WarpLauncher.yaml(for: items)
         }
     }
 
+    /// Set when tabs weren't allowed and the sessions opened as separate windows instead.
+    public private(set) var fellBackToWindows = false
+
     /// Opens the sessions (unless dry run). Returns the plan either way.
     @discardableResult
-    public func resume(_ sessions: [AgentSession]) throws -> (items: [ResumeItem], skipped: [Skipped]) {
+    public mutating func resume(_ sessions: [AgentSession]) throws -> (items: [ResumeItem], skipped: [Skipped]) {
         let result = plan(sessions)
+        fellBackToWindows = false
         guard !dryRun, !result.items.isEmpty else { return result }
         switch terminal {
+        case .terminal where terminalTabs && result.items.count > 1:
+            do {
+                try AppleScript.run(TerminalLauncher.tabsScript(for: result.items), app: .terminal)
+            } catch LaunchError.accessibilityDenied {
+                // The first tab opened before ⌘T was refused: open the rest as windows.
+                try AppleScript.run(TerminalLauncher.appleScript(for: Array(result.items.dropFirst())), app: .terminal)
+                fellBackToWindows = true
+            }
         case .terminal: try AppleScript.run(TerminalLauncher.appleScript(for: result.items), app: .terminal)
         case .iterm: try AppleScript.run(ITermLauncher.appleScript(for: result.items), app: .iterm)
         case .warp: try WarpLauncher.launch(result.items)
@@ -119,7 +136,9 @@ enum AppleScript {
         let code = error[NSAppleScript.errorNumber] as? Int ?? 0
         let message = error[NSAppleScript.errorMessage] as? String ?? "unknown error"
         switch code {
+        case -1743 where message.contains("System Events"): throw LaunchError.accessibilityDenied
         case -1743: throw LaunchError.automationDenied(app) // not authorised to send Apple events
+        case -1719, -25211, -1002: throw LaunchError.accessibilityDenied // keystrokes not allowed
         case -1728, -10814: throw LaunchError.appNotFound(app) // can't find the application
         default: throw LaunchError.failed(app, "\(message) (\(code))")
         }

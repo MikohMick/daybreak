@@ -1,8 +1,34 @@
 import Foundation
 
-/// Terminal.app: one window per session (Terminal can't open tabs by script without Accessibility
-/// permission), each titled with the session's name.
+/// Terminal.app. Its scripting can't open tabs, so `tabs` presses ⌘T through System Events, which needs
+/// Accessibility permission. Without it, `windows` opens one titled window per session.
 enum TerminalLauncher {
+    /// One new window with a tab per session.
+    static func tabsScript(for items: [ResumeItem]) -> String {
+        guard let first = items.first else { return "" }
+        var lines = [
+            "tell application \"Terminal\"",
+            "  activate",
+            "  set t to do script \(AppleScript.literal(first.command))",
+            "  set custom title of t to \(AppleScript.literal(first.title))",
+            "end tell",
+        ]
+        for item in items.dropFirst() {
+            lines += [
+                "delay 0.4",
+                "tell application \"Terminal\" to activate",
+                "tell application \"System Events\" to tell process \"Terminal\" to keystroke \"t\" using command down",
+                "delay 0.6",
+                "tell application \"Terminal\"",
+                "  do script \(AppleScript.literal(item.command)) in selected tab of front window",
+                "  set custom title of selected tab of front window to \(AppleScript.literal(item.title))",
+                "end tell",
+            ]
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    /// One window per session, each titled with the session's name. Needs no extra permission.
     static func appleScript(for items: [ResumeItem]) -> String {
         var lines = ["tell application \"Terminal\"", "  activate"]
         for (i, item) in items.enumerated() {

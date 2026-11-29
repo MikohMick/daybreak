@@ -3,7 +3,8 @@ import Foundation
 
 // daybreak-cli: the ground truth for debugging. Reads sessions (read-only) and prints them.
 //   daybreak-cli list   [--day-starts HOUR] [--today] [--all]
-//   daybreak-cli resume [--day-starts HOUR] [--today] [--terminal terminal|iterm|warp] [--model] [--dry-run]
+//   daybreak-cli resume [--day-starts HOUR] [--today] [--terminal terminal|iterm|warp] [--windows] [--model] [--dry-run]
+// Terminal opens one window with a tab per session (needs Accessibility permission); --windows opens windows.
 // DRY_RUN=1 or --dry-run prints what would be opened instead of opening it.
 // By default it lists the last finished day's sessions. Days run from 5 am to 5 am.
 
@@ -64,12 +65,14 @@ case "resume":
     }
     var resumer = Resumer(terminal: terminal, builder: CommandBuilder(reuseModel: args.contains("--model")))
     if args.contains("--dry-run") { resumer.dryRun = true }
+    if args.contains("--windows") { resumer.terminalTabs = false }
     do {
         let (items, skipped) = try resumer.resume(day.sessions)
         let verb = resumer.dryRun ? "Would open" : "Opened"
         print("\(verb) \(items.count) session\(items.count == 1 ? "" : "s") in \(terminal.displayName) from \(time.string(from: day.start)) → \(time.string(from: day.end)):")
         for item in items { print("  • \(item.title)\n      \(item.command)") }
         for s in skipped { print("  ✗ \(s.session.displayName): \(s.reason)") }
+        if resumer.fellBackToWindows { print("\n" + LaunchError.accessibilityDenied.description + " Opened windows instead.") }
         if resumer.dryRun { print("\n" + resumer.script(for: items)) }
     } catch {
         print("✗ \(error)")

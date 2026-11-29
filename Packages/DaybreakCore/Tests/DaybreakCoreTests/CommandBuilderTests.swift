@@ -71,12 +71,14 @@ final class ResumerTests: XCTestCase {
 
     func testDryRunDoesNothing() throws {
         let resumer = Resumer(terminal: .terminal, dryRun: true, folderExists: { _ in true })
-        let result = try resumer.resume(sessions)
+        var r = resumer
+        let result = try r.resume(sessions)
         XCTAssertEqual(result.items.count, sessions.count)
     }
 
     func testTerminalScriptEscapesQuotes() {
-        let resumer = Resumer(terminal: .terminal, dryRun: true, folderExists: { _ in true })
+        var resumer = Resumer(terminal: .terminal, dryRun: true, folderExists: { _ in true })
+        resumer.terminalTabs = false
         let items = resumer.plan(sessions).items
         let script = resumer.script(for: items)
         XCTAssertTrue(script.hasPrefix("tell application \"Terminal\""))
@@ -96,6 +98,23 @@ final class ResumerTests: XCTestCase {
             XCTAssertNil(error)
             XCTAssertEqual(result.stringValue, value)
         }
+    }
+
+    func testTerminalTabsScript() throws {
+        let resumer = Resumer(terminal: .terminal, dryRun: true, folderExists: { _ in true })
+        let items = resumer.plan(sessions).items
+        let script = resumer.script(for: items)
+        XCTAssertEqual(script.components(separatedBy: "keystroke \"t\" using command down").count - 1, items.count - 1)
+        XCTAssertEqual(script.components(separatedBy: "in selected tab of front window").count - 1, items.count - 1)
+        // It must at least compile as AppleScript.
+        var error: NSDictionary?
+        XCTAssertTrue(try XCTUnwrap(NSAppleScript(source: script)).compileAndReturnError(&error), "\(String(describing: error))")
+    }
+
+    func testTerminalWindowsWhenTabsOff() {
+        var resumer = Resumer(terminal: .terminal, dryRun: true, folderExists: { _ in true })
+        resumer.terminalTabs = false
+        XCTAssertFalse(resumer.script(for: resumer.plan(sessions).items).contains("keystroke"))
     }
 
     func testAppleScriptLiteral() {
