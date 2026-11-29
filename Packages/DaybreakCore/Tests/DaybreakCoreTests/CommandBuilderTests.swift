@@ -137,3 +137,76 @@ final class ResumerTests: XCTestCase {
         XCTAssertFalse(yaml.contains("cd '")) // Warp sets the folder itself
     }
 }
+
+final class RunningSessionsTests: XCTestCase {
+    func testParsesClaudeProcesses() {
+        let ps = """
+          101 ttys000  -zsh
+          102 ttys000  claude --continue
+          103 ttys001  claude --resume 09e0f9d7-b6a4-4555-8cbb-cac0d498ec73
+          104 ttys002  /Users/demo/.local/bin/claude --resume=d82c16ec-b8c4-4ca3-9b69-cbc0efd883f6 --model opus
+          105 ttys003  claude -r abc123
+          106 ??       claude --resume should-be-ignored-no-tty
+          107 ttys004  node /usr/lib/claude-code/cli.js --resume other
+          108 ttys005  grep claude --resume
+          109 ttys006  claude
+        """
+        let found = RunningSessions.parse(psOutput: ps)
+        XCTAssertEqual(found.map(\.pid), [102, 103, 104, 105, 109])
+        XCTAssertEqual(found.first { $0.pid == 102 }?.sessionId, nil) // --continue: matched by folder later
+        XCTAssertEqual(found.first { $0.pid == 103 }?.sessionId, "09e0f9d7-b6a4-4555-8cbb-cac0d498ec73")
+        XCTAssertEqual(found.first { $0.pid == 104 }?.sessionId, "d82c16ec-b8c4-4ca3-9b69-cbc0efd883f6")
+        XCTAssertEqual(found.first { $0.pid == 104 }?.tty, "/dev/ttys002")
+        XCTAssertEqual(found.first { $0.pid == 105 }?.sessionId, "abc123")
+        XCTAssertNil(found.first { $0.pid == 109 }?.sessionId)
+    }
+
+    func testParsesLsofWorkingDirectories() {
+        let lsof = "p102\nfcwd\nn/Users/demo/Desktop/My Projects/Coffee Shop\np109\nfcwd\nn/Users/demo/Code/api\n"
+        XCTAssertEqual(RunningSessions.parseWorkingDirectories(lsofOutput: lsof),
+                       [102: "/Users/demo/Desktop/My Projects/Coffee Shop", 109: "/Users/demo/Code/api"])
+    }
+
+    func testCurrentDoesNotCrash() {
+        _ = RunningSessions.current()
+    }
+
+    func testShortModel() {
+        func s(_ m: String?) -> AgentSession {
+            AgentSession(id: "x", agent: .claude, cwd: URL(fileURLWithPath: "/"), startedAt: nil, lastActivityAt: Date(),
+                         activity: [], title: nil, model: m, lastUserPrompt: nil, lastAssistantSnippet: nil,
+                         gitBranch: nil, fileURL: URL(fileURLWithPath: "/x"))
+        }
+        XCTAssertEqual(s("claude-opus-5-5").shortModel, "opus")
+        XCTAssertEqual(s("claude-sonnet-5-5").shortModel, "sonnet")
+        XCTAssertEqual(s("gpt-5").shortModel, "gpt-5")
+        XCTAssertNil(s(nil).shortModel)
+    }
+}
+
+final class JoiningTests: XCTestCase {
+    let sessions = ClaudeReader(root: ClaudeReaderTests.root).readSessions()
+
+    func testTerminalJoinAddsTabsToTheOpenWindow() throws {
+        let resumer = Resumer(terminal: .terminal, dryRun: true, folderExists: { _ in true })
+        let items = Array(resumer.plan(sessions).items.prefix(2))
+        let script = TerminalLauncher.tabsScript(for: items, joining: "/dev/ttys001")
+        XCTAssertTrue(script.contains(#"if tty of selected tab of w is "/dev/ttys001" then"#))
+        // Joining: every item gets a new tab (none opens a window of its own).
+        XCTAssertEqual(script.components(separatedBy: "keystroke \"t\" using command down").count - 1, items.count)
+        XCTAssertFalse(script.contains("set t to do script"))
+        var error: NSDictionary?
+        XCTAssertTrue(try XCTUnwrap(NSAppleScript(source: script)).compileAndReturnError(&error), "\(String(describing: error))")
+    }
+
+    func testITermJoinAndFocusCompile() throws {
+        let resumer = Resumer(terminal: .iterm, dryRun: true, folderExists: { _ in true })
+        let items = Array(resumer.plan(sessions).items.prefix(2))
+        for script in [ITermLauncher.appleScript(for: items, joining: "/dev/ttys001"), ITermLauncher.focusScript(tty: "/dev/ttys001"),
+                       TerminalLauncher.focusScript(tty: "/dev/ttys001")] {
+            XCTAssertNotNil(NSAppleScript(source: script))
+        }
+        XCTAssertEqual(ITermLauncher.appleScript(for: items, joining: "/dev/ttys001")
+            .components(separatedBy: "create tab").count - 1, items.count)
+    }
+}

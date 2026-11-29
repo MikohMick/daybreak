@@ -100,25 +100,38 @@ public struct Resumer: Sendable {
     public private(set) var fellBackToWindows = false
 
     /// Opens the sessions (unless dry run). Returns the plan either way.
+    /// `joining`: the tty of an open session; new tabs go into its window (Terminal and iTerm2).
     @discardableResult
-    public mutating func resume(_ sessions: [AgentSession]) throws -> (items: [ResumeItem], skipped: [Skipped]) {
+    public mutating func resume(_ sessions: [AgentSession], joining tty: String? = nil) throws
+        -> (items: [ResumeItem], skipped: [Skipped]) {
         let result = plan(sessions)
         fellBackToWindows = false
         guard !dryRun, !result.items.isEmpty else { return result }
         switch terminal {
-        case .terminal where terminalTabs && result.items.count > 1:
+        case .terminal where terminalTabs && (result.items.count > 1 || tty != nil):
             do {
-                try AppleScript.run(TerminalLauncher.tabsScript(for: result.items), app: .terminal)
+                try AppleScript.run(TerminalLauncher.tabsScript(for: result.items, joining: tty), app: .terminal)
             } catch LaunchError.accessibilityDenied {
-                // The first tab opened before ⌘T was refused: open the rest as windows.
-                try AppleScript.run(TerminalLauncher.appleScript(for: Array(result.items.dropFirst())), app: .terminal)
+                // ⌘T was refused. Joining: nothing has opened yet, so open them all as windows. Otherwise
+                // the first tab is already open: open the rest as windows.
+                let remaining = tty == nil ? Array(result.items.dropFirst()) : result.items
+                try AppleScript.run(TerminalLauncher.appleScript(for: remaining), app: .terminal)
                 fellBackToWindows = true
             }
         case .terminal: try AppleScript.run(TerminalLauncher.appleScript(for: result.items), app: .terminal)
-        case .iterm: try AppleScript.run(ITermLauncher.appleScript(for: result.items), app: .iterm)
+        case .iterm: try AppleScript.run(ITermLauncher.appleScript(for: result.items, joining: tty), app: .iterm)
         case .warp: try WarpLauncher.launch(result.items)
         }
         return result
+    }
+
+    /// Brings an open session's tab to the front.
+    public func show(tty: String) throws {
+        switch terminal {
+        case .terminal: try AppleScript.run(TerminalLauncher.focusScript(tty: tty), app: .terminal)
+        case .iterm: try AppleScript.run(ITermLauncher.focusScript(tty: tty), app: .iterm)
+        case .warp: break // Warp has no scripting to find a tab
+        }
     }
 }
 

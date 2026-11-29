@@ -3,17 +3,40 @@ import Foundation
 /// Terminal.app. Its scripting can't open tabs, so `tabs` presses ⌘T through System Events, which needs
 /// Accessibility permission. Without it, `windows` opens one titled window per session.
 enum TerminalLauncher {
-    /// One new window with a tab per session.
-    static func tabsScript(for items: [ResumeItem]) -> String {
-        guard let first = items.first else { return "" }
-        var lines = [
+    /// Brings the window (tab) whose shell runs on `tty` to the front. Terminal lists each native tab
+    /// as its own window, so this selects that tab in its window.
+    static func focusScript(tty: String) -> String {
+        [
             "tell application \"Terminal\"",
             "  activate",
-            "  set t to do script \(AppleScript.literal(first.command))",
-            "  set custom title of t to \(AppleScript.literal(first.title))",
+            "  repeat with w in windows",
+            "    if tty of selected tab of w is \(AppleScript.literal(tty)) then",
+            "      set index of w to 1",
+            "      exit repeat",
+            "    end if",
+            "  end repeat",
             "end tell",
-        ]
-        for item in items.dropFirst() {
+        ].joined(separator: "\n")
+    }
+
+    /// A tab per session: in a new window, or added to the window holding `joining` (a tty).
+    static func tabsScript(for items: [ResumeItem], joining tty: String? = nil) -> String {
+        guard let first = items.first else { return "" }
+        var lines: [String]
+        var rest = items.dropFirst()
+        if let tty {
+            lines = [focusScript(tty: tty)]
+            rest = items[...]
+        } else {
+            lines = [
+                "tell application \"Terminal\"",
+                "  activate",
+                "  set t to do script \(AppleScript.literal(first.command))",
+                "  set custom title of t to \(AppleScript.literal(first.title))",
+                "end tell",
+            ]
+        }
+        for item in rest {
             lines += [
                 "delay 0.4",
                 "tell application \"Terminal\" to activate",
@@ -40,12 +63,43 @@ enum TerminalLauncher {
     }
 }
 
-/// iTerm2: one window, one tab per session.
+/// iTerm2: one window, one tab per session (or new tabs in the window holding `joining`).
 enum ITermLauncher {
-    static func appleScript(for items: [ResumeItem]) -> String {
-        var lines = ["tell application \"iTerm\"", "  activate", "  set w to (create window with default profile)"]
+    static func focusScript(tty: String) -> String {
+        [
+            "tell application \"iTerm\"",
+            "  activate",
+            "  repeat with w in windows",
+            "    repeat with t in tabs of w",
+            "      repeat with s in sessions of t",
+            "        if tty of s is \(AppleScript.literal(tty)) then",
+            "          select w",
+            "          select t",
+            "          return",
+            "        end if",
+            "      end repeat",
+            "    end repeat",
+            "  end repeat",
+            "end tell",
+        ].joined(separator: "\n")
+    }
+
+    static func appleScript(for items: [ResumeItem], joining tty: String? = nil) -> String {
+        var lines = ["tell application \"iTerm\"", "  activate", "  set w to missing value"]
+        if let tty {
+            lines += [
+                "  repeat with cw in windows",
+                "    repeat with ct in tabs of cw",
+                "      repeat with s in sessions of ct",
+                "        if tty of s is \(AppleScript.literal(tty)) then set w to cw",
+                "      end repeat",
+                "    end repeat",
+                "  end repeat",
+            ]
+        }
+        lines.append("  if w is missing value then set w to (create window with default profile)")
         for (i, item) in items.enumerated() {
-            if i > 0 {
+            if i > 0 || tty != nil {
                 lines.append("  tell w to set t to (create tab with default profile)")
             }
             lines.append("  tell current session of w")

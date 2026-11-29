@@ -17,3 +17,15 @@ still parses only the last 256 KB for title, prompt and model, but also scans ba
 
 ## Sessions belong to every day they had activity in
 A long-running session appears on each day it was used, with its own start date shown separately.
+
+## Native Apple design, not the mockup's custom look (Phase 4)
+The user asked for a purely native macOS experience. The panel uses the system menu-bar window (glass on
+macOS 26), native checkboxes, a segmented Yesterday/Today control, a pop-up menu for the terminal, a
+`.glassProminent` button (bordered prominent before macOS 26), SF Symbols and the system accent colour.
+Settings is a grouped Form like System Settings.
+
+## Start with some sessions, add more later (Phase 4)
+Sessions already running are marked Open (green tick + Show) and can't be ticked again. Running sessions are
+found from `claude --resume <id>` processes, and for `claude` / `claude --continue` by matching the process's
+working folder to that folder's most recently active session. Ticking more later adds them as new tabs to
+the window of an open session ("Add N Tabs").

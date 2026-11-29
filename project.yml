@@ -1,0 +1,36 @@
+name: Daybreak
+options:
+  bundleIdPrefix: com.mickmusila
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+packages:
+  DaybreakCore:
+    path: Packages/DaybreakCore
+targets:
+  Daybreak:
+    type: application
+    platform: macOS
+    sources: [App]
+    dependencies:
+      - package: DaybreakCore
+        product: DaybreakCore
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Daybreak
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.developer-tools
+        NSAppleEventsUsageDescription: Daybreak opens your coding sessions in your terminal app.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mickmusila.daybreak
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: NO
+        ENABLE_APP_SANDBOX: NO
+        GENERATE_INFOPLIST_FILE: NO
