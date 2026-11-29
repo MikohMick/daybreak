@@ -104,8 +104,11 @@ final class ResumerTests: XCTestCase {
         let resumer = Resumer(terminal: .terminal, dryRun: true, folderExists: { _ in true })
         let items = resumer.plan(sessions).items
         let script = resumer.script(for: items)
-        XCTAssertEqual(script.components(separatedBy: "keystroke \"t\" using command down").count - 1, items.count - 1)
-        XCTAssertEqual(script.components(separatedBy: "in selected tab of front window").count - 1, items.count - 1)
+        XCTAssertEqual(script.components(separatedBy: "of menu \"Shell\" of menu bar 1").count - 1, items.count - 1)
+        // Each extra tab is typed into only after a new tab is confirmed; never "selected tab of front window".
+        XCTAssertEqual(script.components(separatedBy: "in newTab").count - 1, items.count - 1)
+        XCTAssertFalse(script.contains("in selected tab of front window"))
+        XCTAssertEqual(script.components(separatedBy: "number 9001").count - 1, items.count - 1)
         // It must at least compile as AppleScript.
         var error: NSDictionary?
         XCTAssertTrue(try XCTUnwrap(NSAppleScript(source: script)).compileAndReturnError(&error), "\(String(describing: error))")
@@ -193,7 +196,7 @@ final class JoiningTests: XCTestCase {
         let script = TerminalLauncher.tabsScript(for: items, joining: "/dev/ttys001")
         XCTAssertTrue(script.contains(#"if tty of selected tab of w is "/dev/ttys001" then"#))
         // Joining: every item gets a new tab (none opens a window of its own).
-        XCTAssertEqual(script.components(separatedBy: "keystroke \"t\" using command down").count - 1, items.count)
+        XCTAssertEqual(script.components(separatedBy: "of menu \"Shell\" of menu bar 1").count - 1, items.count)
         XCTAssertFalse(script.contains("set t to do script"))
         var error: NSDictionary?
         XCTAssertTrue(try XCTUnwrap(NSAppleScript(source: script)).compileAndReturnError(&error), "\(String(describing: error))")

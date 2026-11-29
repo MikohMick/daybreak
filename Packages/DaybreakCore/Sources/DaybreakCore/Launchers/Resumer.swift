@@ -30,6 +30,7 @@ public struct Skipped: Sendable, Equatable {
 public enum LaunchError: Error, Equatable, CustomStringConvertible {
     case automationDenied(TerminalApp)
     case accessibilityDenied
+    case tabNotOpened
     case appNotFound(TerminalApp)
     case failed(TerminalApp, String)
 
@@ -39,6 +40,8 @@ public enum LaunchError: Error, Equatable, CustomStringConvertible {
             "Daybreak isn't allowed to control \(app.displayName). Turn it on in System Settings → Privacy & Security → Automation."
         case .accessibilityDenied:
             "Opening Terminal tabs needs Accessibility permission. Turn it on for the app running Daybreak in System Settings → Privacy & Security → Accessibility."
+        case .tabNotOpened:
+            "Terminal didn't open a new tab in time, so Daybreak didn't type anything. Try again."
         case .appNotFound(let app):
             "\(app.displayName) isn't installed."
         case .failed(let app, let message):
@@ -153,6 +156,7 @@ enum AppleScript {
         case -1743: throw LaunchError.automationDenied(app) // not authorised to send Apple events
         case -1719, -25211, -1002, 1002: throw LaunchError.accessibilityDenied // keystrokes not allowed
         case -1728, -10814: throw LaunchError.appNotFound(app) // can't find the application
+        case 9001: throw LaunchError.tabNotOpened
         default: throw LaunchError.failed(app, "\(message) (\(code))")
         }
     }

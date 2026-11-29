@@ -37,18 +37,57 @@ enum TerminalLauncher {
             ]
         }
         for item in rest {
-            lines += [
-                "delay 0.4",
-                "tell application \"Terminal\" to activate",
-                "tell application \"System Events\" to tell process \"Terminal\" to keystroke \"t\" using command down",
-                "delay 0.6",
-                "tell application \"Terminal\"",
-                "  do script \(AppleScript.literal(item.command)) in selected tab of front window",
-                "  set custom title of selected tab of front window to \(AppleScript.literal(item.title))",
-                "end tell",
-            ]
+            lines.append(newTabBlock(command: item.command, title: item.title))
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// Opens a new tab (Shell → New Tab) and types `command` into it, but only once a tab that didn't exist before
+    /// is in front. If none appears, it stops with error 9001 and types nothing, so a command can never
+    /// land in a tab that's already running something (e.g. another agent session).
+    static func newTabBlock(command: String, title: String) -> String {
+        [
+            "set knownTTYs to {}",
+            "tell application \"Terminal\"",
+            "  repeat with w in windows",
+            "    repeat with t in tabs of w",
+            "      set end of knownTTYs to (tty of t)",
+            "    end repeat",
+            "  end repeat",
+            "  activate",
+            "end tell",
+            "tell application \"System Events\"",
+            "  repeat 30 times",
+            "    if frontmost of process \"Terminal\" then exit repeat",
+            "    delay 0.1",
+            "  end repeat",
+            // Terminal's own Shell → New Tab menu item: more reliable than pressing ⌘T, which goes wherever
+            // keyboard focus happens to be. By name, else by position for other languages.
+            "  tell process \"Terminal\"",
+            "    try",
+            "      click menu item 1 of menu 1 of menu item \"New Tab\" of menu \"Shell\" of menu bar 1",
+            "    on error",
+            "      click menu item 1 of menu 1 of menu item 2 of menu 1 of menu bar item 3 of menu bar 1",
+            "    end try",
+            "  end tell",
+            "end tell",
+            "set newTab to missing value",
+            "repeat 30 times",
+            "  delay 0.1",
+            "  tell application \"Terminal\"",
+            "    set candidate to selected tab of front window",
+            "    if (tty of candidate) is not in knownTTYs and not (busy of candidate) then",
+            "      set newTab to candidate",
+            "    end if",
+            "  end tell",
+            "  if newTab is not missing value then exit repeat",
+            "end repeat",
+            "if newTab is missing value then error \"Terminal didn't open a new tab, so Daybreak didn't type anything.\" number 9001",
+            "tell application \"Terminal\"",
+            "  do script \(AppleScript.literal(command)) in newTab",
+            "  set custom title of newTab to \(AppleScript.literal(title))",
+            "end tell",
+        ].joined(separator: "\n")
     }
 
     /// One window per session, each titled with the session's name. Needs no extra permission.

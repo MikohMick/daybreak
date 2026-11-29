@@ -66,8 +66,9 @@ case "resume":
     var resumer = Resumer(terminal: terminal, builder: CommandBuilder(reuseModel: args.contains("--model")))
     if args.contains("--dry-run") { resumer.dryRun = true }
     if args.contains("--windows") { resumer.terminalTabs = false }
+    let joining = value(after: "--join") // debugging: add tabs to the window whose tab runs on this tty
     do {
-        let (items, skipped) = try resumer.resume(day.sessions)
+        let (items, skipped) = try resumer.resume(day.sessions, joining: joining)
         let verb = resumer.dryRun ? "Would open" : "Opened"
         print("\(verb) \(items.count) session\(items.count == 1 ? "" : "s") in \(terminal.displayName) from \(time.string(from: day.start)) → \(time.string(from: day.end)):")
         for item in items { print("  • \(item.title)\n      \(item.command)") }
