@@ -46,7 +46,7 @@ final class ClaudeReaderTests: XCTestCase {
 
     func testApostropheAndUnicodeFolderAndFallbacks() throws {
         let s = try XCTUnwrap(session("4444", in: reader.readSessions()))
-        XCTAssertEqual(s.cwd.path, "/Users/demo/Desktop/Mick's Stuff/Idées ☕")
+        XCTAssertEqual(s.cwd.path, "/Users/demo/Desktop/Jo's Stuff/Idées ☕")
         XCTAssertNil(s.title)
         XCTAssertEqual(s.displayName, "Idées ☕") // falls back to the folder name
         XCTAssertEqual(s.lastUserPrompt, "brainstorm names") // no last-prompt record: the typed prompt

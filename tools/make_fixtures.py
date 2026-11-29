@@ -94,7 +94,7 @@ def main():
     ])
 
     # 4. Apostrophe and unicode in the folder name.
-    s4, f4 = "44444444-4444-4444-8444-444444444444", "/Users/demo/Desktop/Mick's Stuff/Idées ☕"
+    s4, f4 = "44444444-4444-4444-8444-444444444444", "/Users/demo/Desktop/Jo's Stuff/Idées ☕"
     write(f4, s4, [
         user(s4, f4, "2026-11-27T08:00:00.000Z", "brainstorm names"),
         assistant(s4, f4, "2026-11-27T08:01:00.000Z", "Here are ten names."),

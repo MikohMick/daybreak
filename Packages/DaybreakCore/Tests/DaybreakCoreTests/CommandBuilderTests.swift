@@ -29,7 +29,7 @@ final class CommandBuilderTests: XCTestCase {
 
     func testQuoting() {
         XCTAssertEqual(CommandBuilder.quote("My Projects"), "'My Projects'")
-        XCTAssertEqual(CommandBuilder.quote("Mick's Stuff"), #"'Mick'\''s Stuff'"#)
+        XCTAssertEqual(CommandBuilder.quote("Jo's Stuff"), #"'Jo'\''s Stuff'"#)
         XCTAssertEqual(CommandBuilder.quote("$HOME `rm -rf` \"x\""), #"'$HOME `rm -rf` "x"'"#)
     }
 
@@ -60,7 +60,7 @@ final class CommandBuilderTests: XCTestCase {
     func testShellRunsInAwkwardFolders() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent("daybreak-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: base) }
-        for name in ["My Projects/Coffee Shop", "Mick's Stuff", "Idées ☕", "$HOME and `ticks`", "quote \" inside"] {
+        for name in ["My Projects/Coffee Shop", "Jo's Stuff", "Idées ☕", "$HOME and `ticks`", "quote \" inside"] {
             let folder = base.appendingPathComponent(name)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let out = try shellRun(CommandBuilder().command(for: session(folder.path)), in: folder)
@@ -97,13 +97,13 @@ final class ResumerTests: XCTestCase {
         XCTAssertEqual(script.components(separatedBy: "do script").count - 1, items.count) // one window each
         // Inside the AppleScript string the shell's '\'' becomes '\\'' (AppleScript escapes the backslash);
         // AppleScript hands the shell the original '\''. Verified for real in the end-to-end run.
-        XCTAssertTrue(script.contains(#"Mick'\\''s Stuff"#), script)
+        XCTAssertTrue(script.contains(#"Jo'\\''s Stuff"#), script)
         XCTAssertTrue(script.contains(#"set custom title of tab0 to "API rate limiting""#))
     }
 
     /// AppleScript itself must read the literal back as exactly the original command.
     func testAppleScriptRoundTrip() throws {
-        for value in [#"cd 'Mick'\''s Stuff' && claude --resume 'x'"#, #"say "hi" \ bye"#, "Idées ☕ `$HOME`"] {
+        for value in [#"cd 'Jo'\''s Stuff' && claude --resume 'x'"#, #"say "hi" \ bye"#, "Idées ☕ `$HOME`"] {
             let script = try XCTUnwrap(NSAppleScript(source: "return " + AppleScript.literal(value)))
             var error: NSDictionary?
             let result = script.executeAndReturnError(&error)
@@ -147,7 +147,7 @@ final class ResumerTests: XCTestCase {
     func testWarpYaml() {
         let resumer = Resumer(terminal: .warp, dryRun: true, folderExists: { _ in true })
         let yaml = resumer.script(for: resumer.plan(sessions).items)
-        XCTAssertTrue(yaml.contains(#"cwd: "/Users/demo/Desktop/Mick's Stuff/Idées ☕""#))
+        XCTAssertTrue(yaml.contains(#"cwd: "/Users/demo/Desktop/Jo's Stuff/Idées ☕""#))
         XCTAssertTrue(yaml.contains(#"exec: "claude --resume '33333333-3333-4333-8333-333333333333'""#))
         XCTAssertFalse(yaml.contains("cd '")) // Warp sets the folder itself
     }
