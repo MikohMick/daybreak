@@ -115,6 +115,7 @@ final class AppModel: ObservableObject {
             _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary)
             needsAccessibility = true
             status = "To open tabs, allow Daybreak in Privacy & Security → Accessibility, then try again."
+            watchAccessibility()
             return
         }
         needsAccessibility = false
@@ -123,7 +124,9 @@ final class AppModel: ObservableObject {
             selected.subtract(items.map(\.session.id))
             var parts = ["Opened \(items.count) \(items.count == 1 ? "session" : "sessions") in \(terminal.displayName)."]
             if !skipped.isEmpty { parts.append("\(skipped.count) skipped: folder not found.") }
-            if resumer.fellBackToWindows { parts.append("Allow Accessibility to open them as tabs.") }
+            if resumer.fellBackToWindows {
+                parts.append("To open tabs, allow Daybreak in Accessibility and in Automation → System Events.")
+            }
             status = parts.joined(separator: " ")
         } catch {
             status = "\(error)"
@@ -171,5 +174,23 @@ final class AppModel: ObservableObject {
     func show(_ session: AgentSession) {
         guard let tty = running[session.id] else { return }
         do { try Resumer(terminal: terminal).show(tty: tty) } catch { status = "\(error)" }
+    }
+
+    /// After the Accessibility prompt, notices when it's switched on so the next Resume just works.
+    private func watchAccessibility() {
+        Task { @MainActor in
+            for _ in 0..<120 {
+                try? await Task.sleep(for: .seconds(1))
+                guard needsAccessibility else { return }
+                if AXIsProcessTrusted() {
+                    needsAccessibility = false
+                    status = "Accessibility is on. Press Resume again."
+                    return
+                }
+            }
+            if needsAccessibility {
+                status = "Still not allowed. If Daybreak is switched on in Accessibility, remove it with −, quit Daybreak, open it again and allow it once more."
+            }
+        }
     }
 }

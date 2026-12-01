@@ -30,6 +30,7 @@ public struct Skipped: Sendable, Equatable {
 public enum LaunchError: Error, Equatable, CustomStringConvertible {
     case automationDenied(TerminalApp)
     case accessibilityDenied
+    case systemEventsDenied
     case tabNotOpened
     case appNotFound(TerminalApp)
     case failed(TerminalApp, String)
@@ -40,6 +41,8 @@ public enum LaunchError: Error, Equatable, CustomStringConvertible {
             "Daybreak isn't allowed to control \(app.displayName). Turn it on in System Settings → Privacy & Security → Automation."
         case .accessibilityDenied:
             "Opening Terminal tabs needs Accessibility permission. Turn it on for the app running Daybreak in System Settings → Privacy & Security → Accessibility."
+        case .systemEventsDenied:
+            "Opening Terminal tabs needs Daybreak to control System Events. Turn it on in System Settings → Privacy & Security → Automation → Daybreak → System Events."
         case .tabNotOpened:
             "Terminal didn't open a new tab in time, so Daybreak didn't type anything. Try again."
         case .appNotFound(let app):
@@ -114,8 +117,8 @@ public struct Resumer: Sendable {
         case .terminal where terminalTabs && (result.items.count > 1 || tty != nil):
             do {
                 try AppleScript.run(TerminalLauncher.tabsScript(for: result.items, joining: tty), app: .terminal)
-            } catch LaunchError.accessibilityDenied {
-                // ⌘T was refused. Joining: nothing has opened yet, so open them all as windows. Otherwise
+            } catch let error as LaunchError where error == .accessibilityDenied || error == .systemEventsDenied {
+                // Opening a tab was refused. Joining: nothing has opened yet, so open them all as windows. Otherwise
                 // the first tab is already open: open the rest as windows.
                 let remaining = tty == nil ? Array(result.items.dropFirst()) : result.items
                 try AppleScript.run(TerminalLauncher.appleScript(for: remaining), app: .terminal)
@@ -152,7 +155,7 @@ enum AppleScript {
         let code = error[NSAppleScript.errorNumber] as? Int ?? 0
         let message = error[NSAppleScript.errorMessage] as? String ?? "unknown error"
         switch code {
-        case -1743 where message.contains("System Events"): throw LaunchError.accessibilityDenied
+        case -1743 where message.contains("System Events"): throw LaunchError.systemEventsDenied
         case -1743: throw LaunchError.automationDenied(app) // not authorised to send Apple events
         case -1719, -25211, -1002, 1002: throw LaunchError.accessibilityDenied // keystrokes not allowed
         case -1728, -10814: throw LaunchError.appNotFound(app) // can't find the application

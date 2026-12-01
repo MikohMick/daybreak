@@ -15,6 +15,12 @@ APP="build/Build/Products/${CONFIGURATION:-Debug}/Daybreak.app"
 # developer's Apple ID email).
 IDENTITY="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | grep -m1 "Apple Development" | awk '{print $2}' || true)}"
 [ "$IDENTITY" = "-" ] && IDENTITY=""
-xattr -cr "$APP" # Finder/iCloud attributes on Desktop folders make codesign refuse the app
-codesign --force --deep --sign "${IDENTITY:--}" "$APP"
+# iCloud keeps re-adding Finder attributes inside Desktop/Documents, which makes codesign refuse the app, so sign
+# a clean copy in a temporary folder and copy it back.
+STAGE="$(mktemp -d)/Daybreak.app"
+ditto --norsrc --noextattr "$APP" "$STAGE"
+codesign --force --deep --sign "${IDENTITY:--}" "$STAGE"
+rm -rf "$APP"
+ditto --norsrc --noextattr "$STAGE" "$APP"
+rm -rf "$(dirname "$STAGE")"
 echo "Built $APP (signed: ${IDENTITY:+Apple Development certificate}${IDENTITY:-ad-hoc})"
